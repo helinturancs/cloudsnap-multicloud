@@ -1,0 +1,11 @@
+{
+  "name": "cloudsnap-multicloud",
+  "version": "1.0.0",
+  "private": true,
+  "description": "CloudSnap: Multi-Cloud Photo & Study Note Gallery (Azure + AWS)",
+  "scripts": {
+    "test": "npm --prefix backend test && npm --prefix lambda/image-processor test",
+    "build": "npm --prefix backend run build && npm --prefix lambda/image-processor run build && npm --prefix frontend run build",
+    "lint": "npm --prefix backend run typecheck && npm --prefix lambda/image-processor run typecheck && npm --prefix frontend run typecheck"
+  }
+}

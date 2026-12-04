@@ -1,0 +1,7 @@
+project_name          = "cloudsnap"
+environment           = "prod"
+aws_region            = "eu-central-1"
+azure_api_webhook_url = "https://your-container-app-fqdn/api/internal/photo-processed"
+allowed_cors_origins  = ["https://your-static-web-app.azurestaticapps.net", "http://localhost:5173"]
+budget_limit_usd      = "5"
+budget_alert_email    = "you@example.com"

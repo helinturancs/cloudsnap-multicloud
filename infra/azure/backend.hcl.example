@@ -1,0 +1,5 @@
+resource_group_name  = "cloudsnap-tfstate-rg"
+storage_account_name = "cloudsnaptfstateunique"
+container_name       = "tfstate"
+key                  = "azure/terraform.tfstate"
+use_oidc             = true

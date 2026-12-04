@@ -1,0 +1,38 @@
+# Node / JS / TS
+node_modules/
+dist/
+build/
+.vite/
+
+# Environment & local secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Terraform
+**/.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+tfplan
+crash.log
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+terraform.tfvars
+!terraform.tfvars.example
+backend.hcl
+!backend.hcl.example
+
+# Lambda build artifacts
+lambda-dist/
+*.zip
+
+# IDE & OS
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

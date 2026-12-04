@@ -1,0 +1,207 @@
+name: Deploy Multi-Cloud Application
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: read
+  packages: write
+
+jobs:
+  build-and-test:
+    name: Test, Build Lambda & Push Backend Image
+    runs-on: ubuntu-latest
+    outputs:
+      image_tag: ghcr.io/${{ github.repository_owner }}/cloudsnap-backend:${{ github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Install & Test
+        run: |
+          npm --prefix backend ci
+          npm --prefix lambda/image-processor ci
+          npm run lint
+          npm test
+          npm --prefix lambda/image-processor run build
+
+      - name: Upload Lambda bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: lambda-dist
+          path: lambda/image-processor/dist/
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push Backend Docker image
+        uses: docker/build-push-action@v6
+        with:
+          context: ./backend
+          push: true
+          tags: |
+            ghcr.io/${{ github.repository_owner }}/cloudsnap-backend:${{ github.sha }}
+            ghcr.io/${{ github.repository_owner }}/cloudsnap-backend:latest
+
+  deploy-infrastructure:
+    name: Terraform Apply (AWS & Azure via OIDC)
+    runs-on: ubuntu-latest
+    needs: build-and-test
+    outputs:
+      api_base_url: ${{ steps.azure_outputs.outputs.api_base_url }}
+      static_web_app_name: ${{ steps.azure_outputs.outputs.static_web_app_name }}
+      resource_group_name: ${{ steps.azure_outputs.outputs.resource_group_name }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: lambda-dist
+          path: lambda/image-processor/dist/
+
+      - name: Configure AWS credentials via OIDC
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_OIDC_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      - name: Azure Login via OIDC
+        uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: '1.9.8'
+
+      - name: Apply AWS Stack (Step 1)
+        id: aws_apply_1
+        working-directory: infra/aws
+        env:
+          TF_VAR_aws_region: ${{ vars.AWS_REGION }}
+          TF_VAR_azure_api_webhook_url: ${{ vars.AZURE_API_WEBHOOK_URL || 'https://placeholder.azurecontainerapps.io/api/internal/photo-processed' }}
+          TF_VAR_allowed_cors_origins: ${{ vars.ALLOWED_CORS_ORIGINS || '["http://localhost:5173"]' }}
+          TF_VAR_budget_alert_email: ${{ vars.BUDGET_ALERT_EMAIL }}
+        run: |
+          terraform init \
+            -backend-config="bucket=${{ vars.AWS_TFSTATE_BUCKET }}" \
+            -backend-config="key=aws/terraform.tfstate" \
+            -backend-config="region=${{ vars.AWS_REGION }}" \
+            -backend-config="encrypt=true" \
+            -backend-config="use_lockfile=true"
+          terraform apply -auto-approve
+
+          S3_BUCKET=$(terraform output -raw s3_bucket_name)
+          AWS_KEY=$(terraform output -raw azure_signer_access_key_id)
+          AWS_SECRET=$(terraform output -raw azure_signer_secret_access_key)
+          HMAC_SECRET=$(terraform output -raw webhook_hmac_secret)
+
+          echo "::add-mask::$AWS_KEY"
+          echo "::add-mask::$AWS_SECRET"
+          echo "::add-mask::$HMAC_SECRET"
+
+          echo "s3_bucket=$S3_BUCKET" >> $GITHUB_OUTPUT
+          echo "aws_key=$AWS_KEY" >> $GITHUB_OUTPUT
+          echo "aws_secret=$AWS_SECRET" >> $GITHUB_OUTPUT
+          echo "hmac_secret=$HMAC_SECRET" >> $GITHUB_OUTPUT
+
+      - name: Apply Azure Stack
+        id: azure_outputs
+        working-directory: infra/azure
+        env:
+          ARM_USE_OIDC: 'true'
+          ARM_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
+          ARM_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+          ARM_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+          TF_VAR_entra_tenant_id: ${{ vars.ENTRA_TENANT_ID }}
+          TF_VAR_entra_client_id: ${{ vars.ENTRA_API_CLIENT_ID }}
+          TF_VAR_aws_region: ${{ vars.AWS_REGION }}
+          TF_VAR_aws_s3_bucket: ${{ steps.aws_apply_1.outputs.s3_bucket }}
+          TF_VAR_aws_s3_access_key_id: ${{ steps.aws_apply_1.outputs.aws_key }}
+          TF_VAR_aws_s3_secret_access_key: ${{ steps.aws_apply_1.outputs.aws_secret }}
+          TF_VAR_webhook_hmac_secret: ${{ steps.aws_apply_1.outputs.hmac_secret }}
+          TF_VAR_budget_alert_email: ${{ vars.BUDGET_ALERT_EMAIL }}
+          TF_VAR_container_image: ${{ needs.build-and-test.outputs.image_tag }}
+        run: |
+          terraform init \
+            -backend-config="resource_group_name=${{ vars.AZURE_TFSTATE_RG }}" \
+            -backend-config="storage_account_name=${{ vars.AZURE_TFSTATE_SA }}" \
+            -backend-config="container_name=tfstate" \
+            -backend-config="key=azure/terraform.tfstate" \
+            -backend-config="use_oidc=true"
+          terraform apply -auto-approve
+
+          echo "api_base_url=$(terraform output -raw api_base_url)" >> $GITHUB_OUTPUT
+          echo "static_web_app_url=$(terraform output -raw static_web_app_url)" >> $GITHUB_OUTPUT
+          echo "static_web_app_name=$(terraform output -raw static_web_app_name)" >> $GITHUB_OUTPUT
+          echo "resource_group_name=$(terraform output -raw resource_group_name)" >> $GITHUB_OUTPUT
+
+      - name: Sync Cross-Cloud Webhook URL & CORS back to AWS
+        working-directory: infra/aws
+        env:
+          TF_VAR_aws_region: ${{ vars.AWS_REGION }}
+          TF_VAR_azure_api_webhook_url: ${{ steps.azure_outputs.outputs.api_base_url }}/api/internal/photo-processed
+          TF_VAR_allowed_cors_origins: '["${{ steps.azure_outputs.outputs.static_web_app_url }}","http://localhost:5173"]'
+          TF_VAR_budget_alert_email: ${{ vars.BUDGET_ALERT_EMAIL }}
+        run: terraform apply -auto-approve
+
+  deploy-frontend:
+    name: Build & Deploy Frontend to Azure Static Web Apps
+    runs-on: ubuntu-latest
+    needs: deploy-infrastructure
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Build Frontend SPA
+        working-directory: frontend
+        env:
+          VITE_API_BASE_URL: ${{ needs.deploy-infrastructure.outputs.api_base_url }}
+          VITE_ENTRA_CLIENT_ID: ${{ vars.ENTRA_SPA_CLIENT_ID }}
+          VITE_ENTRA_TENANT_ID: ${{ vars.ENTRA_TENANT_ID }}
+          VITE_ENTRA_API_SCOPE: api://${{ vars.ENTRA_API_CLIENT_ID }}/Photos.Access
+          VITE_GA4_MEASUREMENT_ID: ${{ vars.GA4_MEASUREMENT_ID }}
+        run: |
+          npm ci
+          npm run build
+
+      - name: Azure Login via OIDC
+        uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Fetch SWA Deployment Token via OIDC
+        id: swa_token
+        run: |
+          TOKEN=$(az staticwebapp secrets list \
+            --name "${{ needs.deploy-infrastructure.outputs.static_web_app_name }}" \
+            --resource-group "${{ needs.deploy-infrastructure.outputs.resource_group_name }}" \
+            --query "properties.apiKey" -o tsv)
+          echo "::add-mask::$TOKEN"
+          echo "token=$TOKEN" >> $GITHUB_OUTPUT
+
+      - name: Deploy Static Web App
+        uses: Azure/static-web-apps-deploy@v1
+        with:
+          azure_static_web_apps_api_token: ${{ steps.swa_token.outputs.token }}
+          repo_token: ${{ secrets.GITHUB_TOKEN }}
+          action: upload
+          app_location: frontend/dist
+          skip_app_build: true

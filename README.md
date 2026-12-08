@@ -131,8 +131,8 @@ Both Terraform stacks provision **USD 5.00 monthly budget alerts** (`aws_budgets
 | GitHub Container Registry & Actions | Public repo / Free tier | \$0.00 |
 | **Total Estimated Monthly Cost** | | **< \$1.00 / month** (well under \$30 limit) |
 
-> **Actual Cost Screenshot (to be attached after live deployment):**
-> `![Actual Cloud Cost Screenshot](docs/actual-cost.png)`
+### Actual Cloud Cost Screenshot
+![Actual Cloud Cost Screenshot](docs/actual-cost.png)
 
 ---
 
@@ -149,4 +149,4 @@ Both Terraform stacks provision **USD 5.00 monthly budget alerts** (`aws_budgets
 
 ## Team Member Contributions
 
-- **Member 1:** Architecture design, Backend API, Microsoft Entra ID & Key Vault integration, Terraform stacks, CI/CD OIDC pipelines, Frontend & GA4 analytics.
+- **Helin Turan:** Multi-cloud architecture design, React + Vite frontend with Microsoft Entra ID & Google Analytics 4 integration, Node.js/Express backend API with Azure Key Vault & Cosmos DB, event-driven AWS Lambda image processor, Terraform IaC stacks with remote state & budget alerts, GitHub Actions OIDC CI/CD pipelines, deployment, and verification.

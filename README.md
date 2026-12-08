@@ -131,8 +131,12 @@ Both Terraform stacks provision **USD 5.00 monthly budget alerts** (`aws_budgets
 | GitHub Container Registry & Actions | Public repo / Free tier | \$0.00 |
 | **Total Estimated Monthly Cost** | | **< \$1.00 / month** (well under \$30 limit) |
 
-### Actual Cloud Cost Screenshot
-![Actual Cloud Cost Screenshot](docs/actual-cost.png)
+### Actual Cloud Cost Screenshots
+**Azure Cost Analysis (`$0.00`):**
+![Actual Azure Cost Screenshot](docs/actual-cost.png)
+
+**AWS Billing Summary (`$0.00`):**
+![Actual AWS Cost Screenshot](docs/actual-cost-aws.png)
 
 ---
 

@@ -12,14 +12,14 @@ variable "environment" {
 
 variable "location" {
   type        = string
-  default     = "westeurope"
+  default     = "swedencentral"
   description = "Azure region for Resource Group, Key Vault, Cosmos DB, and Container Apps"
 }
 
 variable "static_web_app_location" {
   type        = string
-  default     = "westeurope"
-  description = "Azure Static Web Apps supported region (e.g., westeurope, eastus2)"
+  default     = "eastus2"
+  description = "Azure Static Web Apps supported region (e.g., eastus2, westus2, westeurope)"
 }
 
 variable "container_image" {

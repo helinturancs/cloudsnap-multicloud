@@ -28,7 +28,10 @@ az storage container create `
 
 Write-Host "2. Creating Azure AD Application & Service Principal for GitHub OIDC..."
 $appId = az ad app create --display-name "cloudsnap-github-oidc" --query appId -o tsv
-az ad sp create --id $appId | Out-Null
+$existingSp = az ad sp list --filter "appId eq '$appId'" --query "[0].id" -o tsv
+if (-not $existingSp) {
+  az ad sp create --id $appId | Out-Null
+}
 
 $spObjectId = az ad sp show --id $appId --query id -o tsv
 az role assignment create `
@@ -53,7 +56,10 @@ foreach ($branch in @("main", "pull_request")) {
     audiences = @("api://AzureADTokenExchange")
   } | ConvertTo-Json -Compress
 
-  az ad app federated-credential create --id $appObjectId --parameters $credJson | Out-Null
+  $tmpCredFile = New-TemporaryFile
+  [System.IO.File]::WriteAllText($tmpCredFile.FullName, $credJson, [System.Text.UTF8Encoding]::new($false))
+  az ad app federated-credential create --id $appObjectId --parameters $tmpCredFile.FullName | Out-Null
+  Remove-Item $tmpCredFile.FullName -Force
 }
 
 Write-Host ""

@@ -27,6 +27,7 @@ jobs:
         run: |
           npm --prefix backend ci
           npm --prefix lambda/image-processor ci
+          npm --prefix frontend ci
           npm run lint
           npm test
           npm --prefix lambda/image-processor run build

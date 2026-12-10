@@ -142,7 +142,7 @@ Both Terraform stacks provision **USD 5.00 monthly budget alerts** (`aws_budgets
 
 ## Demo Video (Max 10 Minutes)
 
-- **Video Link:** `[Add YouTube Unlisted / Google Drive / OneDrive link here]`
+- **Video Link:** [Watch Demo Video on Google Drive](https://drive.google.com/file/d/1qOA90TFhvMSJkLXQCud8KmiEflu5ASXO/view?usp=sharing)
 - **Outline:**
   1. `0:00 – 1:00` — Project idea and multi-cloud architecture diagram
   2. `1:00 – 5:00` — Live app: Entra ID sign-in, Cosmos DB gallery, private S3 upload triggering AWS Lambda, GA4 Real-Time `upload_photo` event

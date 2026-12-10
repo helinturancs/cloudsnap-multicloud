@@ -131,14 +131,18 @@ Both Terraform stacks provision **USD 5.00 monthly budget alerts** (`aws_budgets
 | GitHub Container Registry & Actions | Public repo / Free tier | \$0.00 |
 | **Total Estimated Monthly Cost** | | **< \$1.00 / month** (well under \$30 limit) |
 
-> **Actual Cost Screenshot (to be attached after live deployment):**
-> `![Actual Cloud Cost Screenshot](docs/actual-cost.png)`
+### Actual Cloud Cost Screenshots
+**Azure Cost Analysis (`$0.00`):**
+![Actual Azure Cost Screenshot](docs/actual-cost.png)
+
+**AWS Billing Summary (`$0.00`):**
+![Actual AWS Cost Screenshot](docs/actual-cost-aws.png)
 
 ---
 
 ## Demo Video (Max 10 Minutes)
 
-- **Video Link:** `[Add YouTube Unlisted / Google Drive / OneDrive link here]`
+- **Video Link:** [Watch Demo Video on Google Drive](https://drive.google.com/file/d/1qOA90TFhvMSJkLXQCud8KmiEflu5ASXO/view?usp=sharing)
 - **Outline:**
   1. `0:00 – 1:00` — Project idea and multi-cloud architecture diagram
   2. `1:00 – 5:00` — Live app: Entra ID sign-in, Cosmos DB gallery, private S3 upload triggering AWS Lambda, GA4 Real-Time `upload_photo` event
@@ -149,4 +153,4 @@ Both Terraform stacks provision **USD 5.00 monthly budget alerts** (`aws_budgets
 
 ## Team Member Contributions
 
-- **Member 1:** Architecture design, Backend API, Microsoft Entra ID & Key Vault integration, Terraform stacks, CI/CD OIDC pipelines, Frontend & GA4 analytics.
+- **Helin Turan:** Multi-cloud architecture design, React + Vite frontend with Microsoft Entra ID & Google Analytics 4 integration, Node.js/Express backend API with Azure Key Vault & Cosmos DB, event-driven AWS Lambda image processor, Terraform IaC stacks with remote state & budget alerts, GitHub Actions OIDC CI/CD pipelines, deployment, and verification.
